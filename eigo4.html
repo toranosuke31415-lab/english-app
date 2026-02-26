@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>英単語アプリ</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: sans-serif;
+  background: #111;
+  color: white;
+  text-align: center;
+}
+
+.container {
+  max-width: 400px;
+  margin: auto;
+  padding: 20px;
+  padding-bottom: 100px;
+}
+
+h1 {
+  font-size: 32px;
+}
+
+button {
+  width: 100%;
+  margin: 8px 0;
+  padding: 14px;
+  font-size: 16px;
+  color: white;
+  border: none;
+  background: #222;
+}
+
+.choice-btn {
+  border-radius: 30px;
+}
+
+.choice-btn:hover {
+  background: #333;
+}
+
+.control-btn {
+  border-radius: 6px;
+  background: #444;
+}
+
+.control-btn:hover {
+  background: #666;
+}
+
+.sound-btn {
+  width: auto;
+  font-size: 22px;
+  background: none;
+}
+
+.correct {
+  border: 3px solid #3da5ff;
+  color: #3da5ff;
+}
+
+.wrong {
+  border: 3px solid #3da5ff;
+  color: #3da5ff;
+}
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  background: #000;
+  display: flex;
+}
+
+.bottom-nav button {
+  flex: 1;
+  background: #000;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h2>共通テスト対策英単語</h2>
+
+  <div id="quiz-screen">
+    <h1 id="word"></h1>
+    <button class="sound-btn" onclick="speak()">🔊</button>
+
+    <div id="choices"></div>
+
+    <button class="control-btn" onclick="skip()">スキップ</button>
+    <button class="control-btn" onclick="reviewMode()">復習モード</button>
+  </div>
+
+  <div id="wrong-screen" style="display:none;">
+    <h2>間違えた単語リスト</h2>
+    <ul id="wrong-list"></ul>
+  </div>
+
+</div>
+
+<div class="bottom-nav">
+  <button onclick="showQuiz()">問題</button>
+  <button onclick="showWrong()">間違えた単語</button>
+</div>
+
+<script>
+let words = [
+  {word:"acquire", meaning:"習得する"},
+  {word:"ability", meaning:"能力"},
+  {word:"abroad", meaning:"海外で"},
+  {word:"accident", meaning:"事故"}
+];
+
+let current;
+let wrongWords = JSON.parse(localStorage.getItem("wrongWords")) || [];
+let review = false;
+
+function loadQuestion() {
+
+  let source = review && wrongWords.length > 0 ? wrongWords : words;
+  current = source[Math.floor(Math.random()*source.length)];
+
+  document.getElementById("word").innerText = current.word;
+
+  let choicesDiv = document.getElementById("choices");
+  choicesDiv.innerHTML = "";
+
+  let wrongOptions = shuffle(words.filter(w => w.word !== current.word)).slice(0,3);
+
+  let choices = shuffle([
+    current.meaning,
+    wrongOptions[0].meaning,
+    wrongOptions[1].meaning,
+    wrongOptions[2].meaning
+  ]);
+
+  choices.forEach(choice=>{
+    let btn = document.createElement("button");
+    btn.innerText = choice;
+    btn.className = "choice-btn";
+    btn.onclick = ()=>checkAnswer(choice);
+    choicesDiv.appendChild(btn);
+  });
+}
+
+function checkAnswer(choice){
+
+  let buttons = document.querySelectorAll(".choice-btn");
+  buttons.forEach(btn => btn.disabled = true);
+
+  buttons.forEach(btn => {
+
+    if(btn.innerText === current.meaning){
+      btn.innerText = "〇 " + btn.innerText;
+      btn.classList.add("correct");
+    }
+
+    if(btn.innerText.replace("〇 ","") === choice && choice !== current.meaning){
+      btn.innerText = "✕ " + btn.innerText;
+      btn.classList.add("wrong");
+    }
+
+  });
+
+  if(choice !== current.meaning){
+    if(!wrongWords.some(w => w.word === current.word)){
+      wrongWords.push(current);
+      localStorage.setItem("wrongWords", JSON.stringify(wrongWords));
+    }
+  } else if(review){
+    wrongWords = wrongWords.filter(w => w.word !== current.word);
+    localStorage.setItem("wrongWords", JSON.stringify(wrongWords));
+  }
+
+  setTimeout(loadQuestion, 1000);
+}
+
+function skip(){
+  loadQuestion();
+}
+
+function reviewMode(){
+  review = true;
+  loadQuestion();
+}
+
+function showQuiz(){
+  review = false;
+  document.getElementById("quiz-screen").style.display="block";
+  document.getElementById("wrong-screen").style.display="none";
+}
+
+function showWrong(){
+  document.getElementById("quiz-screen").style.display="none";
+  document.getElementById("wrong-screen").style.display="block";
+
+  let list = document.getElementById("wrong-list");
+  list.innerHTML="";
+  wrongWords.forEach(w=>{
+    let li = document.createElement("li");
+    li.innerText = w.word + " - " + w.meaning;
+    list.appendChild(li);
+  });
+}
+
+function speak(){
+  let utter = new SpeechSynthesisUtterance(current.word);
+  utter.lang="en-US";
+  speechSynthesis.speak(utter);
+}
+
+function shuffle(array){
+  return array.sort(()=>Math.random()-0.5);
+}
+
+loadQuestion();
+</script>
+
+</body>
+</html>
